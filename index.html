@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Teguh Sakura (teguh.sakura@yahoo.com)">
+<meta name="description" content="Dashboard Huawei BMS Monitoring real-time">
+<title>Huawei BMS Monitor &middot; MQTT</title>
+<style>
+:root{--bg:#0b1220;--pn:#121b2e;--pn2:#18233a;--ln:#24324f;--tx:#e6edf7;--mut:#8b9ab4;--acc:#38bdf8;--grn:#22c55e;--amb:#f59e0b;--red:#ef4444;--blu:#60a5fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:#0e1628;border-bottom:1px solid var(--ln);position:sticky;top:0;z-index:5}
+header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}
+header .sp{flex:1}
+.pill{font-size:12px;color:var(--mut);background:var(--pn);border:1px solid var(--ln);border-radius:99px;padding:3px 10px;white-space:nowrap}
+.conn{width:9px;height:9px;border-radius:50%;background:var(--grn);display:inline-block;margin-right:6px}
+.conn.bad{background:var(--red)}
+.wrap{max-width:1280px;margin:0 auto;padding:12px 16px 40px}
+#devs{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;margin-bottom:12px}
+.dvp{display:flex;justify-content:space-between;gap:6px;font-variant-numeric:tabular-nums;font-size:12px;margin-top:5px}.dvp b{font-weight:600}
+.dva{margin-left:auto;font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--ln)}.dva.ok{color:#86efac;border-color:#1f5f3a}.dva.bad{color:#fca5a5;border-color:#6b1f1f;background:#2a1417}
+.sub{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}.sub button{background:var(--pn);border:1px solid var(--ln);color:var(--mut);border-radius:99px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}.sub button.on{color:var(--acc);border-color:var(--acc)}
+.sig{display:inline-flex;gap:2px;align-items:flex-end;height:14px;vertical-align:-2px;margin-right:6px}.sig i{width:4px;background:var(--ln);border-radius:1px}.sig i.on{background:currentColor}
+.kv2{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-variant-numeric:tabular-nums}.kv2 span:nth-child(odd){color:var(--mut)}
+.ctl{display:flex;gap:8px;flex-wrap:wrap}.ctl button{flex:0 0 auto;width:auto}.dvp span{white-space:nowrap}.ctl button.dz{border-color:#6b1f1f;color:#fca5a5}
+.dv{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;cursor:pointer;transition:.15s}
+.dv:hover{border-color:#36507d}.dv.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.dvh{display:flex;align-items:center;gap:7px;min-width:0}.dvh .dvn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.dvh .mut,.dva{white-space:nowrap;flex-shrink:0}.dvv{margin:4px 0 6px;font-variant-numeric:tabular-nums}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mut)}.dot.on{background:var(--grn);box-shadow:0 0 6px var(--grn)}.dot.off{background:var(--red)}
+.bar{height:5px;border-radius:9px;background:var(--pn2);overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--grn))}
+.mut{color:var(--mut)}.sm{font-size:12px}.mono{font-family:ui-monospace,Consolas,monospace}
+#tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--ln);margin-bottom:12px}
+#tabs button{background:none;border:0;color:var(--mut);padding:9px 12px;cursor:pointer;font:inherit;border-bottom:2px solid transparent}
+#tabs button:hover{color:var(--tx)}#tabs button.on{color:var(--acc);border-bottom-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:14px}
+.card h3{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
+.big{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.15}.big small{font-size:14px;color:var(--mut);font-weight:500;margin-left:3px}
+.hero{grid-column:span 2;display:flex;gap:14px;align-items:center}
+@media(max-width:420px){.hero{flex-direction:column;text-align:center}}
+.ring{width:132px;height:132px;flex:none}.rbg{fill:none;stroke:var(--pn2);stroke-width:12}
+.rfg{fill:none;stroke-width:12;stroke-linecap:round;transform:rotate(-90deg);transform-origin:70px 70px;transition:stroke-dashoffset .6s}
+.rt{fill:var(--tx);font-size:28px;font-weight:700;text-anchor:middle}.ru{font-size:15px;fill:var(--mut)}.rs{fill:var(--mut);font-size:11px;text-anchor:middle;letter-spacing:1px}
+.state{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--pn2)}
+.chg{color:var(--grn)}.dis{color:var(--amb)}.idl{color:var(--mut)}
+.row2{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:10px}
+.row2>.card{min-width:0}
+@media(max-width:900px){.row2{grid-template-columns:1fr}}
+.row2.w2{grid-template-columns:1fr 1fr}@media(max-width:900px){.row2.w2{grid-template-columns:1fr}}
+.stats{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px;font-size:13px}.stats b{font-variant-numeric:tabular-nums}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:7px}
+.cell{background:var(--pn2);border:1px solid var(--ln);border-radius:9px;padding:6px 7px 7px;position:relative}
+.cell .n{font-size:11px;color:var(--mut)}.cell .v{font-weight:650;font-variant-numeric:tabular-nums}
+.cell .b{height:4px;border-radius:4px;background:#0d1526;margin-top:4px;overflow:hidden}.cell .b i{display:block;height:100%;background:var(--acc)}
+.cell.mx{border-color:var(--red)}.cell.mx .b i{background:var(--red)}.cell.mn{border-color:var(--blu)}.cell.mn .b i{background:var(--blu)}
+.cell .bal{position:absolute;top:5px;right:6px;font-size:11px;color:var(--amb)}
+.cell .r{font-size:10px;color:var(--mut)}
+.cell .bs{font-size:9px;letter-spacing:.5px;color:var(--mut);margin-top:3px}.cell .bs.on{color:var(--amb);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:4px 8px;font-size:12px}
+.chip b{font-weight:600}.chip.bad{border-color:var(--red);color:#fecaca;background:#2a1417}
+.alm{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--ln)}.alm:last-child{border:0}
+.alm i{width:8px;height:8px;border-radius:50%;background:var(--red);margin-top:6px;flex:none}
+.ok{color:var(--grn)}
+.tool{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+input,select{background:var(--pn2);color:var(--tx);border:1px solid var(--ln);border-radius:8px;padding:7px 9px;font:inherit}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--acc)}
+button.b{background:var(--acc);color:#04263a;border:0;border-radius:8px;padding:7px 12px;font:inherit;font-weight:600;cursor:pointer}
+button.g{background:var(--pn2);color:var(--tx);border:1px solid var(--ln);border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer}
+table{width:100%;border-collapse:collapse;background:var(--pn);border:1px solid var(--ln);border-radius:12px;overflow:hidden}
+th,td{padding:7px 10px;border-bottom:1px solid var(--ln);text-align:left;vertical-align:top}
+th{background:var(--pn2);color:var(--mut);font-weight:600;font-size:12px}
+tr:hover td{background:#152039}td.v{font-weight:600;font-variant-numeric:tabular-nums}
+tr.act td{background:#2a1417}tr.act td.v{color:#fca5a5}
+.tag{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--pn2);border:1px solid var(--ln)}
+.tag.o{color:var(--grn);border-color:#1f5f3a}.tag.w{color:var(--amb);border-color:#6b4b10}.tag.e{color:var(--red);border-color:#6b1f1f}
+details summary{cursor:pointer;color:var(--mut)}details pre{white-space:pre-wrap;word-break:break-all;margin:6px 0 0}
+.msg{margin-left:6px;font-weight:600}
+.age{font-size:12px;color:var(--mut)}
+.msg.bad{color:var(--red)}.msg.warn{color:var(--amb)}.msg.ok{color:var(--grn)}
+.hb{background:var(--pn);color:var(--tx);border:1px solid var(--ln);border-radius:99px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+.hb:hover{border-color:#36507d}.hb.on{background:var(--acc);color:#04263a;border-color:var(--acc);font-weight:600}
+.dg{display:grid;grid-template-columns:330px 1fr;gap:10px}
+.dl,.dr{display:flex;flex-direction:column;gap:10px;min-width:0}
+.hero2{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.hero2 .ring{width:150px;height:150px}.hv{display:flex;flex-direction:column;align-items:center;gap:4px}
+.hr{display:flex;gap:18px;font-size:15px;font-variant-numeric:tabular-nums}.hr b{font-size:18px}
+.alc{flex:1}
+.kpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.kt{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:9px 11px}
+.kl{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}.kv{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
+.kv small{font-size:12px;color:var(--mut);margin-left:3px;font-weight:500}.ks{font-size:11px;color:var(--mut)}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.ovs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}.ovs .kt{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:8px 12px}
+.ovh{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 6px}.ovh h3{margin:0;font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}.ch h3{margin:0}
+.seg{display:flex;background:var(--pn2);border:1px solid var(--ln);border-radius:9px;padding:2px}
+.seg button{background:none;border:0;color:var(--mut);font:inherit;font-size:12px;padding:4px 10px;border-radius:7px;cursor:pointer}
+.seg button.on{background:var(--acc);color:#04263a;font-weight:600}
+.cellp .cells{grid-template-columns:repeat(auto-fill,minmax(68px,1fr))}
+.cells.few{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.cell.hi{border-color:var(--red)}.cell.hi .v{color:#fca5a5}.cell.lo{border-color:var(--grn)}.cell.lo .v{color:#86efac}
+.cell.act{border-color:var(--amb)}.cell.act .v{color:#fcd34d}.cell.bl{background:#2a2410}
+.kvl{max-height:250px;overflow:auto;padding-right:12px}
+.kvl,.tw{scrollbar-width:thin;scrollbar-color:#36507d transparent}
+.kvl::-webkit-scrollbar,.tw::-webkit-scrollbar{width:6px;height:6px}
+.kvl::-webkit-scrollbar-thumb,.tw::-webkit-scrollbar-thumb{background:#36507d;border-radius:6px}
+.kvl::-webkit-scrollbar-track,.tw::-webkit-scrollbar-track{background:transparent}
+.kr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--ln);font-size:13px}
+.kr b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bd{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--pn2);border:1px solid var(--ln);white-space:nowrap}
+.b-ok{color:#86efac;border-color:#1f5f3a;background:#10261a}.b-warn{color:#fcd34d;border-color:#6b4b10}.b-bad{color:#fca5a5;border-color:#6b1f1f;background:#2a1417}
+@media(max-width:900px){.dg{grid-template-columns:1fr}}
+.tw{overflow-x:auto;border-radius:12px}
+@media(max-width:640px){header{flex-wrap:wrap;gap:8px;padding:8px 12px}header h1{font-size:15px}
+ .wrap{padding:10px}#devs{grid-template-columns:1fr;gap:8px}.dv{padding:8px 10px}.dvv{font-size:13px}
+ #tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}#tabs button{white-space:nowrap;padding:8px 10px}
+ .grid{grid-template-columns:1fr 1fr}.hero{grid-column:span 2}.big{font-size:22px}th,td{padding:6px 7px}}
+@media(max-width:640px){
+ #devs{display:flex;flex-direction:column;gap:6px}
+ #devs .dv{padding:8px 12px;border-radius:10px}#devs .bar,#devs .dp2,#devs .dvs{display:none}#devs .dvv{margin:3px 0 0}
+ .ovs{grid-template-columns:1fr 1fr}
+ .cellp .ch{flex-direction:column;align-items:stretch}.cellp .seg{overflow-x:auto}.cellp .seg button{flex:1;white-space:nowrap;padding:6px 8px}
+}
+hr{border:0;border-top:1px solid var(--ln);margin:28px 0 14px}
+.footer{text-align:center;color:var(--mut);font-size:13px;padding-bottom:8px}.footer p{margin:0 0 8px}
+.footer-links{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}.footer-links a{color:var(--acc);text-decoration:none}.footer-links a:hover{text-decoration:underline}
+.mqd{position:fixed;inset:0;background:rgba(3,7,18,.72);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+body.stale #devs,body.stale #ovw,body.stale #main{opacity:.45;filter:grayscale(.6)}
+.mqd.on{display:flex}.mqbox{width:100%;max-width:440px}.mqbox label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
+.mqx{position:absolute;top:8px;right:8px;background:none;border:0;color:var(--mut);font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px}.mqx:hover{color:var(--tx);background:var(--pn2)}
+.mqbox input:not([type=checkbox]),.mqbox select{width:100%}.mqbox a{color:var(--acc);font-size:13px;text-decoration:none;display:inline-block;margin-top:12px}
+</style></head><body>
+<header><h1>&#128267; Huawei BMS Monitor <span class="mut sm" style="font-weight:500">MQTT</span></h1><span class="pill"><span id="conn" class="conn"></span><span id="bus">connecting&hellip;</span></span><span class="sp"></span><span class="pill mono" id="ip"></span><button class="hb" id="hb_conn" onclick="mqDlg()">&#9729; Connection</button></header>
+<div class="mqd" id="mqd" onclick="if(event.target===this)mqClose()"><div class="card mqbox" style="position:relative"><button class="mqx" onclick="mqClose()" title="Close">&#10005;</button><h3>Connect to your ESP32</h3>
+<label>Client name</label><input id="dc" placeholder="baterai_huawei_001" autocomplete="off">
+<div class="mut sm" style="margin-top:4px">The same "Client name" as on the ESP32 page &#9729; MQTT.</div>
+<a href="#" onclick="$('dadv').style.display=$('dadv').style.display=='none'?'block':'none';return false">Advanced &#9656; broker</a>
+<div id="dadv" style="display:none">
+<label>Broker</label><select id="dm" onchange="dPreset(1)" style="width:100%"><option value="0">Public EMQX</option><option value="1">Public Shiftr.io</option><option value="2">Custom</option></select>
+<label>Server (WebSocket URL)</label><input id="du" autocomplete="off">
+<label>User name</label><input id="dus" autocomplete="off">
+<label>Password</label><input id="dpw" type="password" autocomplete="off">
+<div class="mut sm" id="dmh" style="margin-top:6px"></div>
+</div>
+<label style="display:flex;gap:6px;align-items:center;color:var(--tx)"><input type="checkbox" id="drm" checked> remember on this device</label>
+<div class="mut sm" style="margin-top:8px">Topics: <span class="mono" id="dpre"></span>#</div>
+<div class="tool" style="margin:12px 0 0"><button class="b" onclick="mqGo()">Connect</button><button class="g" onclick="mqClose()">Close</button><span class="msg" id="dmsg"></span></div>
+</div></div>
+<div class="wrap">
+<div id="stl" class="card" style="display:none;margin-bottom:12px;border-color:#6b4b10;color:#fcd34d"></div>
+<div id="lic" class="card" style="display:none;margin-bottom:12px;border-color:#6b1f1f;background:#2a1417;color:#fca5a5"><b>&#9888; This device is not licensed.</b> Battery reading and MQTT are stopped. Please contact the seller.</div>
+<div id="ovw"></div>
+<div id="devs"></div>
+<div id="tabs"></div>
+<div id="main"></div>
+<hr>
+<div class="footer">
+ <p>&copy; 2026 Teguh Sakura</p>
+ <div class="footer-links">
+  <a href='https://teguhsakura.github.io/petunjuk/' target="_blank">&#10145; Petunjuk</a>
+  <a href='mailto:teguh.sakura@yahoo.com' style="color: #00ff00;">&#9993;&#65039; <b>Email Support</b></a>
+  <a href='https://shopee.co.id/teguhfarm' target="_blank">&#128722; <b>Shopee</b></a>
+ </div>
+</div>
+</div>
+<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+<script>
+let S={cm:'v',d:-1,tab:'dash',sum:null,busy:0,last:0,gen:0};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// ---------------------------------------------------------------- data lewat MQTT (pengganti fetch /api/...)
+const MQ={c:null,cfg:null,pre:'',cache:{},wt:{},vk:'',vt:0,on:0,esp:'',live:0};
+// sama dengan pilihan Broker di halaman ESP32; halaman ini memakai WebSocket (wss) karena GitHub Pages https
+const DMP=[['wss://broker.emqx.io:8084/mqtt','emqx','public'],['wss://public.cloud.shiftr.io','public','public'],['','','']];
+function dPreset(chg){const m=+$('dm').value,p=DMP[m],ro=m<2;
+ if(chg){$('du').value=p[0];$('dus').value=p[1];$('dpw').value=p[2];}
+ ['du','dus','dpw'].forEach(i=>{$(i).readOnly=ro;$(i).style.opacity=ro?.6:1;});
+ $('dmh').textContent=ro?'Public broker: fixed settings. Choose the same broker as on the ESP32.':'Your own broker: WebSocket URL (wss://\u2026), user name and password.';
+ if($('dpre'))$('dpre').textContent=mqPreOf({c:$('dc').value.trim()||'\u2026',us:$('dus').value.trim()});}
+function mqView(d,tab){const k=(d+1)+'/'+tab,now=Date.now();if(k!==MQ.vk||now-MQ.vt>10000){MQ.vk=k;MQ.vt=now;
+ if(MQ.c&&MQ.on)MQ.c.publish(MQ.pre+'view',JSON.stringify({slot:d+1,tab:tab}));}}
+// peta endpoint -> topik MQTT. Firmware Huawei hanya publish "sum" dan "slot/<n>/Huawei/dash".
+function mqT(u){const p=u.split('?')[0],q=new URLSearchParams(u.split('?')[1]||'');
+ if(p=='/api/sum')return'sum';
+ const d=+q.get('d'),dv=S.sum&&S.sum.d.find(x=>x.i==d);if(!dv)return null;
+ mqView(d,'dash');return'slot/'+(d+1)+'/Huawei/dash';}
+async function J(u){const t=mqT(u);if(!t)throw 0;if(MQ.cache[t]!==undefined)return MQ.cache[t];
+ return new Promise((res,rej)=>{let f;const rm=()=>{MQ.wt[t]=(MQ.wt[t]||[]).filter(x=>x!==f)};const to=setTimeout(()=>{rm();rej(0)},12000);
+  f=v=>{clearTimeout(to);rm();res(v)};(MQ.wt[t]=MQ.wt[t]||[]).push(f);});}
+// data lama: pesan retained dari broker (ESP32 mati/terputus) atau tidak ada data baru > 30 s
+function mqStale(){const st=!MQ.on?'Not connected to the broker.':MQ.esp=='offline'?'ESP32 is offline. Showing the last known data.':(!MQ.live?'Waiting for live data from the ESP32\u2026':(Date.now()-MQ.live>30000?'No new data for '+Math.round((Date.now()-MQ.live)/1000)+' s. Showing the last known data.':''));
+ const e=$('stl');if(e){e.style.display=st?'block':'none';e.textContent=st?'\u26a0 '+st:'';}document.body.classList.toggle('stale',!!st&&!!S.sum);}
+setInterval(mqStale,2000);
+function mqState(){mqStale();const ok=MQ.on&&MQ.esp=='online'&&MQ.live&&Date.now()-MQ.live<30000;$('conn').className='conn'+(ok?'':' bad');
+ if(!MQ.on)$('bus').textContent='connecting to broker\u2026';else if(MQ.esp=='offline')$('bus').textContent='ESP32 offline';else if(!S.sum)$('bus').textContent='waiting for ESP32\u2026';}
+function setConn(ok){mqState();}
+function mqPreOf(c){return(c.us||'public')+'/'+c.c+'/';}
+function mqDlg(){const c=MQ.cfg||{};$('dc').value=c.c||new URLSearchParams(location.search).get('c')||'';
+ const m=c.m==null?0:c.m;$('dm').value=m;
+ if(m<2)dPreset(1);else{$('du').value=c.u||'';$('dus').value=c.us||'';$('dpw').value=c.pw||'';dPreset(0);}
+ if(m)$('dadv').style.display='block';
+ ['dc','dus'].forEach(i=>$(i).oninput=()=>dPreset(0));$('mqd').className='mqd on';$('dc').focus();}
+function mqClose(){$('mqd').className='mqd';$('dmsg').textContent='';}
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&$('mqd').className.includes('on'))mqClose();});
+function mqGo(){const c={c:$('dc').value.trim().replace(/[\/ ]/g,'_'),m:+$('dm').value,u:$('du').value.trim(),us:$('dus').value.trim(),pw:$('dpw').value};
+ if(!c.u){$('dmsg').textContent='Enter the server URL';$('dmsg').className='msg bad';return;}
+ if(!c.c){$('dmsg').textContent='Enter the client name';$('dmsg').className='msg bad';return;}
+ try{if($('drm').checked)localStorage.setItem('huaweiMq',JSON.stringify(c));else localStorage.removeItem('huaweiMq');}catch(e){}
+ $('mqd').className='mqd';mqConnect(c);}
+function mqConnect(c){if(MQ.c){try{MQ.c.end(true)}catch(e){}}
+ MQ.cfg=c;MQ.pre=mqPreOf(c);MQ.cache={};MQ.esp='';MQ.on=0;MQ.live=0;MQ.vk='';S.sum=null;S.devSig=null;$('devs').innerHTML='';
+ $('ip').textContent=MQ.pre;mqState();
+ const cl=mqtt.connect(c.u,{clientId:'web_'+c.c+'_'+Math.random().toString(16).slice(2,8),username:c.us||undefined,password:c.pw||undefined,reconnectPeriod:3000,connectTimeout:8000,clean:true});
+ MQ.c=cl;
+ cl.on('connect',()=>{MQ.on=1;MQ.vk='';cl.subscribe(MQ.pre+'#');mqState();});
+ cl.on('close',()=>{MQ.on=0;mqState();});
+ cl.on('error',e=>{$('bus').textContent='broker: '+(e&&e.message||e);});
+ cl.on('message',(t,b,pk)=>{if(!t.startsWith(MQ.pre))return;const k=t.slice(MQ.pre.length),s=b.toString();
+  if(k=='sum'&&!(pk&&pk.retain)){MQ.live=Date.now();if(MQ.esp!='online')MQ.esp='online';mqState();}   // data baru datang = ESP32 jelas online   // retain = data lama dari broker
+  if(k=='status'){MQ.esp=s;mqState();return;}if(k=='view')return;
+  let v;try{v=JSON.parse(s)}catch(e){return}MQ.cache[k]=v;(MQ.wt[k]||[]).slice().forEach(f=>f(v));});}
+function mqStart(){let c=null;try{c=JSON.parse(localStorage.getItem('huaweiMq')||'null')}catch(e){}
+ const sp=new URLSearchParams(location.search),qc=sp.get('c'),qb=sp.get('b');if(qc&&(!c||c.c!=qc))c=Object.assign({m:0,u:DMP[0][0],us:DMP[0][1],pw:DMP[0][2]},c||{},{c:qc});
+ if(c&&(qb=='0'||qb=='1')){const k=+qb;Object.assign(c,{m:k,u:DMP[k][0],us:DMP[k][1],pw:DMP[k][2]});}   // ?b=0 EMQX, ?b=1 Shiftr.io (dari link di halaman ESP32)
+ if(c&&c.m==null&&c.u==DMP[0][0]&&!c.us){c.m=0;c.us=DMP[0][1];c.pw=DMP[0][2];}   // simpanan versi lama
+ go('dash');setInterval(tick,1500);if(c&&c.c)mqConnect(c);else mqDlg();}
+function dur(ms){if(ms<0)return'\u2013';if(ms<1000)return ms+' ms';const s=ms/1000;if(s<60)return s.toFixed(1)+' s';if(s<3600)return Math.floor(s/60)+' min';return (s/3600).toFixed(1)+' h';}
+const DN=d=>d.mn;
+const cur=()=>S.sum&&S.sum.d.find(x=>x.i==S.d);
+
+function tabs(){const h=[['dash','Dashboard']].map(t=>`<button class="${t[0]==S.tab?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');if(h!==S.tabsH){S.tabsH=h;$('tabs').innerHTML=h;}}
+function selDev(i){if(S.d===i)return;S.d=i;S.last=0;drawDevs();go('dash');}
+function go(t){S.gen=(S.gen||0)+1;S.tab=t;S.last=0;tabs();$('main').innerHTML='<div class="mut">Loading&hellip;</div>';tick(1);}
+
+function drawOv(s){const e=$('ovw');if(!e)return;const on=s.d.filter(d=>d.on&&d.v!==undefined);
+ if(s.d.length<2){e.innerHTML='';return;}
+ if(!on.length){e.innerHTML='<div class="ovh"><h3>Overall Summary</h3><span class="mut sm">no battery online</span></div>';return;}
+ const n=on.length,num=x=>parseFloat(x)||0,va=on.reduce((a,d)=>a+num(d.v),0)/n,sa=on.filter(d=>d.s!==undefined),soc=sa.length?sa.reduce((a,d)=>a+num(d.s),0)/sa.length:null,
+  ti=on.reduce((a,d)=>a+num(d.c),0),tp=on.reduce((a,d)=>a+(d.p||0),0),pw=Math.abs(tp)>=1000?(tp/1000).toFixed(2)+'<small>kW</small>':tp.toFixed(0)+'<small>W</small>';
+ const t=(l,v)=>`<div class="kt"><div class="kl">${l}</div><div class="kv">${v}</div></div>`;
+ e.innerHTML=`<div class="ovh"><h3>Overall Summary</h3><span class="mut sm">${n} of ${s.d.length} batteries online</span></div><div class="ovs">`+
+  t('Voltage avg',va.toFixed(2)+'<small>V</small>')+t('SOC avg',soc==null?'\u2013':soc.toFixed(1)+'<small>%</small>')+
+  t('Total current',`<span style="color:${ti>0.05?'var(--grn)':ti<-0.05?'var(--amb)':'inherit'}">${(ti>0?'+':'')+ti.toFixed(2)}</span><small>A</small>`)+t('Total power',pw)+'</div>';}
+function drawDevs(){const s=S.sum;if(!s)return;drawOv(s);const lc=$('lic');if(lc)lc.style.display=s.lic===0?'block':'none';
+ if(!s.d.find(x=>x.i==S.d))S.d=s.d.length?s.d[0].i:-1;
+ const sig=s.d.map(d=>d.i+'/'+d.mn+'/'+d.a).join('|'),box=$('devs');
+ if(sig!==S.devSig){S.devSig=sig;
+  box.innerHTML=s.d.map(d=>`<div class="dv" id="dv${d.i}" onclick="selDev(${d.i})"><div class="dvh"><span class="dot"></span><b class="dvn">${esc(DN(d))}</b><span class="mut" title="address">#${d.a}</span><span class="dva"></span></div><div class="dvv"></div><div class="bar"><i></i></div><div class="dvp dp1"></div><div class="dvp dp2"></div><div class="mut sm dvs" style="margin-top:4px"></div></div>`).join('')||'<div class="card mut">No active slot.</div>';}
+ s.d.forEach(d=>{const e=$('dv'+d.i);if(!e)return;const soc=d.s!==undefined?parseFloat(d.s):null;
+  e.className='dv'+(d.i==S.d?' sel':'');e.querySelector('.dot').className='dot '+(d.on?'on':'off');
+  const pw=d.p===undefined?'\u2013 W':(Math.abs(d.p)>=1000?(d.p/1000).toFixed(2)+' kW':d.p+' W');
+  e.querySelector('.dvv').innerHTML=`<b>${d.v!==undefined?d.v:'\u2013'}</b> V <span class="mut">&middot;</span> <b>${d.c!==undefined?d.c:'\u2013'}</b> A <span class="mut">&middot;</span> ${pw}`;
+  e.querySelector('.bar i').style.width=(soc==null?0:Math.max(0,Math.min(100,soc)))+'%';
+  const al=e.querySelector('.dva');if(d.na===undefined){al.textContent='';al.className='dva';}else{al.textContent=d.na?d.na+' alarm'+(d.na>1?'s':''):'no alarm';al.className='dva '+(d.na?'bad':'ok');}
+  const dl=d.cmx!==undefined?Math.round((parseFloat(d.cmx)-parseFloat(d.cmn))*1000):null;
+  e.querySelector('.dp1').innerHTML=`<span>SOC <b>${soc==null?'\u2013':soc+' %'}</b></span><span>SOH <b>${d.h!==undefined?d.h+' %':'\u2013'}</b></span>`+(dl==null?'':`<span>&Delta; <b style="color:${dl>50?'var(--red)':dl>20?'var(--amb)':'var(--grn)'}">${dl} mV</b></span>`);
+  e.querySelector('.dp2').innerHTML=d.cmx===undefined?'':`<span class="mut">Cell</span><span title="min (cell ${d.imn})">min <b>${d.cmn}</b></span><span title="max (cell ${d.imx})">max <b>${d.cmx}</b></span><span>avg <b>${d.cav}</b></span>`;
+  e.querySelector('.dvs').textContent=`${d.on?'online':(d.ok?'offline':'waiting')}`;});
+ $('bus').textContent=`TX ${s.tx} &middot; RX ${s.rx} &middot; timeout ${s.to} &middot; error ${s.er}`;$('ip').innerHTML=esc(s.ip)+(s.rs?` &middot; <span title="WiFi signal">${sigH(s.rs)}</span>`:' &middot; <span style="color:var(--amb)">AP mode</span>');tabs();}
+
+function K(x,k){const a=x.k&&x.k[k];if(!a||a[0]===-32768||a[0]===-2147483648)return null;const ar=Array.isArray(a[0]);return{r:a[0],p:a[1],u:a[2],v:ar?a[0].map(e=>e/Math.pow(10,a[1])):a[0]/Math.pow(10,a[1]),ar:ar};}
+function ring(p,st){const r=58,c=2*Math.PI*r,q=p==null?0:Math.max(0,Math.min(100,p)),o=c*(1-q/100),col=q<20?'var(--red)':q<50?'var(--amb)':'var(--grn)';
+ return `<svg viewBox="0 0 150 150" class="ring"><circle cx="75" cy="75" r="${r}" class="rbg"/><circle cx="75" cy="75" r="${r}" class="rfg" style="stroke:${col};stroke-dasharray:${c.toFixed(1)};stroke-dashoffset:${o.toFixed(1)}"/><text x="75" y="78" class="rt">${p==null?'\u2013':(Math.round(p*10)/10)}<tspan class="ru">%</tspan></text><text x="75" y="100" class="rs">SOC</text></svg>`;}
+function tile(t,v,u,sub,cls){if(v==null)return'';return `<div class="kt ${cls||''}"><div class="kl">${t}</div><div class="kv">${v}<small>${u||''}</small></div>${sub?`<div class="ks">${sub}</div>`:''}</div>`;}
+function cellPanel(x){const CV=K(x,4),CT=K(x,5),BAL=K(x,13),DCR=K(x,16),BC=K(x,20);
+ const modes=[['v','Voltage',CV,'Cell Voltage'],['r','DCR',DCR,'DC Resistance'],['b','Balance',BC,'Balance Capacity'],['t','Temperature',CT,'Temperature Sensor']].filter(m=>m[2]&&m[2].ar&&m[2].v.length);
+ if(!modes.length)return'<div class="card mut">No cell data yet</div>';
+ if(!modes.find(m=>m[0]==S.cm))S.cm=modes[0][0];
+ const md=modes.find(m=>m[0]==S.cm),D=md[2],a=D.v,n=a.length;let mx=0,mn=0,sum=0;a.forEach((v,i)=>{if(v>a[mx])mx=i;if(v<a[mn])mn=i;sum+=v;});
+ const avg=sum/n,unit=S.cm=='v'?'V':S.cm=='t'?'\u00b0C':S.cm=='b'?(D.u||'mAh'):(D.u||'m\u03a9'),dp=S.cm=='v'?3:D.p,dl=a[mx]-a[mn];
+ const lbl=i=>(S.cm=='t'?'NTC ':'Cell ')+(i+1);
+ const seg=modes.map(m=>`<button class="${m[0]==S.cm?'on':''}" onpointerdown="S.cm='${m[0]}';tick(1)">${m[1]}</button>`).join('');
+ let st=`<span>Max <b>${a[mx].toFixed(dp)}</b> <span class="mut">${lbl(mx)}</span></span><span>Min <b>${a[mn].toFixed(dp)}</b> <span class="mut">${lbl(mn)}</span></span><span>Average <b>${avg.toFixed(dp)}</b></span>`;
+ const balOn=S.cm=='v'&&BAL&&BAL.ar;
+ if(S.cm=='v'){const mv=dl*1000;st+=`<span>Delta <b style="color:${mv>50?'var(--red)':mv>20?'var(--amb)':'var(--grn)'}">${mv.toFixed(0)} mV</b></span>`;
+  if(balOn)st+=BAL.r.some(Boolean)?`<span style="color:var(--amb)">\u2696 Balancing: ${BAL.r.map((b,i)=>b?(i+1):'').filter(Boolean).join(', ')}</span>`:'<span class="mut">No cell balancing</span>';}
+ else if(S.cm=='b')st+=`<span>Total <b>${sum.toFixed(dp)}</b> ${esc(unit)}</span>`;
+ let h=`<div class="card cellp"><div class="ch"><h3>${md[3]} (${n})${unit?' \u00b7 <span style="text-transform:none">'+esc(unit)+'</span>':''}</h3><div class="seg">${seg}</div></div><div class="stats">${st}</div><div class="cells ${S.cm=='t'?'few':''}">`;
+ a.forEach((v,i)=>{let c='';
+  if(S.cm=='v'||S.cm=='t'){if(dl>0&&i==mx)c='mx';else if(dl>0&&i==mn)c='mn';}
+  else if(S.cm=='r'){if(dl>0&&i==mx)c='hi';else if(dl>0&&i==mn)c='lo';}
+  else if(S.cm=='b'&&v>0)c='act';
+  const w=S.cm=='v'?Math.max(3,Math.min(100,(v-2.8)/(3.65-2.8)*100)):(a[mx]>0?Math.max(3,v/a[mx]*100):3);
+  const bal=balOn&&BAL.r[i];
+  h+=`<div class="cell ${c} ${bal?'bl':''}"><div class="n">${lbl(i)}</div><div class="v">${v.toFixed(dp)}</div><div class="b"><i style="width:${w}%"></i></div>${balOn?(bal?'<div class="bs on">\u2696 BALANCING</div>':'<div class="bs">IDLE</div>'):''}</div>`;});
+ return h+'</div></div>';}
+
+// ======================= Huawei (ESM48100B1/U2, ESM48150B1) =======================
+const HW_FT=['Critical Fault','Cell Fault','Protection','Alarm','BMS State'];
+const HW_CELL=s=>Array.from({length:16},(_,i)=>'Cell '+(i+1)+' '+s);
+const HW_FB=[['Heater Fault','Cell Voltage Detect Fail','Cell Temperature Detect Fail','Charging Output Short','Relay Short Fault','Overload Lock','Bidirectional MOS Fault'],
+ HW_CELL('Fault'),
+ ['Charge Low Temp Protection','Charge High Temp Protection','Discharge Low Temp Protection','Discharge High Temp Protection','Pack Over Voltage Protection','Cell Charge Over Voltage Protection','Battery Discharge Under Voltage Protection','Cell Discharge Under Voltage Protection','Battery Over Voltage Protection','Module Inside Temp Protection','Output Short Circuit Protection','Discharge Low Voltage Disconnect','Input Reverse','Anti-theft Alarm Locked','Overload Protection'],
+ ['Low Temp Charge Warning','High Temp Charge Warning','Discharge Low Temp Alarm','Discharge High Temp Alarm','Pack Over Voltage Alarm','Cell Charge Over Voltage Alarm','Battery Discharge Under Voltage Alarm','Cell Discharge Under Voltage Alarm','Converter Open-loop Alarm','Serial Number Conflict Alarm'],
+ ['Manual Shutdown','VBUS Over Voltage Lock','Anti-theft Handshake','Abnormal Shutdown','Discharge Over Current Alarm','Discharge Over Current Protection','Discharge Over Current Lock','VBUS Over Voltage Protection','Slow Start Failure Protection','Read FRU Failure','Charge Over Current Alarm','Charge Over Current Protection','Gyroscope Fault Alarm','Battery Upper Pipe Short']];
+function hwBits(v,k){const o=[];for(let b=0;b<16;b++)if((v>>b)&1)o.push((HW_FB[k]||[])[b]||('Bit '+b));return o;}
+function hwN(v){return typeof v=='number'&&v>=0;}
+function hwSw(v){return hwN(v)?'V'+(v>>8)+String(v&255).padStart(2,'0')+' (V'+v.toString(16)+')':null;}
+function hwState(x){if(!hwN(x.st))return null;if(x.st==1&&Math.abs(x.c/100)<0.3)return 'Standby';return ['Charge','Discharge','Full'][x.st]||('State '+x.st);}
+function drawHw(d,x){const m=$('main');
+ if(!x.on&&!x.v){m.innerHTML=`<div class="card"><h3>${esc(x.mn)} \u00b7 address ${d.a}</h3>No reply from the battery yet. Check A/B wiring, address (Huawei usually 214&ndash;219) and 9600 baud.<div class="mut sm" style="margin-top:6px">Timeout: ${d.to} \u00b7 error: ${d.er}</div></div>`;return;}
+ const V=x.v/100,I=x.c/100,P=V*I,soc=x.soc;
+ const st=I>0.05?['chg','\u25b2 Charging']:I<-0.05?['dis','\u25bc Discharging']:['idl','\u25cf Idle'];
+ const pws=Math.abs(P)>=1000?(P/1000).toFixed(2):P.toFixed(0),pwu=Math.abs(P)>=1000?'kW':'W';
+ const al=[];if(x.f)for(let k=0;k<4;k++)hwBits(x.f[k],k).forEach(t=>al.push([t,HW_FT[k]]));
+ const nc=x.nc||(x.cv||[]).length,temps=(x.ct||[]).filter(t=>t!=null);
+ const k={4:[(x.cv||[]).slice(0,nc),3,'V']};if(temps.length)k[5]=[temps.map(t=>t*10),1,'\u00b0C'];
+ if(hwN(x.eq))k[13]=[Array.from({length:nc},(_,i)=>(x.eq>>i)&1),0,''];
+ const A=v=>hwN(v)?(v/10).toFixed(1):null;
+ let h=`<div class="dg"><div class="dl">
+ <div class="card hero2">${ring(soc)}<div class="hv"><div class="state ${st[0]}">${st[1]}</div>
+  <div class="big">${V.toFixed(2)}<small>V</small></div>
+  <div class="hr"><span><b class="${st[0]}">${(I>0?'+':'')+I.toFixed(2)}</b> A</span><span><b>${pws}</b> ${pwu}</span></div>
+  <div class="mut sm">${hwState(x)?esc(hwState(x))+' \u00b7 ':''}${esc(x.mn)} \u00b7 #${d.a}</div><div class="age">updated ${dur(x.age)} ago</div></div></div>
+ <div class="card alc"><h3>Active Alarms</h3>${!x.f?`<div class="mut">${x.pend?'Reading from the battery\u2026':'Not read from the battery'}</div>`:al.length?al.map(a=>`<div class="alm"><i></i><div><b>${esc(a[0])}</b><div class="mut sm">${esc(a[1])}</div></div></div>`).join(''):'<div class="ok">\u2714 No active alarms</div>'}</div>
+ </div><div class="dr"><div class="kpi">
+ ${tile('SOH',x.soh,'%')}${tile('Bus Voltage',(x.bv/100).toFixed(2),'V')}${tile('Max Cell Temp',x.tmax,'\u00b0C')}${tile('Min Cell Temp',x.tmin,'\u00b0C')}
+ ${tile('Capacity',hwN(x.cap)?x.cap:null,'Ah')}${tile('Discharge Times',x.dt,'')}${tile('Discharged',x.dah,'Ah')}${tile('Cells',nc,'')}
+ ${tile('Discharge Limit',A(x.dis),'A')}${tile('Charge Limit',A(x.chg),'A')}${tile('Default Charge Limit',A(x.chgp),'A')}
+ </div>${cellPanel({k})}</div></div>`;
+ const kr=(a,b)=>b==null||b===''?'':`<div class="kr"><span>${esc(a)}</span><b>${b}</b></div>`;
+ const bs=x.f?hwBits(x.f[4],4):[];
+ const rd=x.pend?`<div class="mut sm" style="padding:6px 0">\u23f3 Reading from the battery\u2026 ${x.pend} item${x.pend>1?'s':''} left</div>`:'';
+ h+=`<div class="row2 w2"><div class="card"><h3>Status</h3>${rd}<div class="kvl" style="max-height:none">
+  ${kr('Battery status',hwState(x))}${kr('Balancing',hwN(x.eq)?(x.eq?'Cell '+Array.from({length:16},(_,i)=>(x.eq>>i)&1?i+1:0).filter(Boolean).join(', '):'None'):null)}
+  ${kr('BMS state',x.f?(bs.length?bs.map(esc).join(', '):'Normal'):null)}
+  ${kr('Anti-theft',hwN(x.at)?(x.at?'Supported':'Not supported'):null)}
+  ${kr('Intelligent Hybrid Mode',hwN(x.hyb)?(x.hyb?'Enable':'Disable'):null)}
+  ${kr('D01 Alarm Action',hwN(x.d01)?(x.d01?'Open':'Close'):null)}${kr('D02 Alarm Action',hwN(x.d02)?(x.d02?'Open':'Close'):null)}
+ </div></div><div class="card"><h3>Other Data</h3>${rd}<div class="kvl" style="max-height:none">
+  ${kr('Software version',hwSw(x.sw))}${kr('Barcode',x.bc?esc(x.bc):null)}${kr('BMS clock',x.bt?esc(x.bt):null)}
+  ${kr('Cells reported by BMS',hwN(x.cr)?x.cr:null)}${kr('Cell Count (setting)',hwN(x.cs)?x.cs:null)}
+  ${kr('SOC Low Alarm',hwN(x.sl)?x.sl+' <small class="mut">%</small>':null)}
+  ${x.hyb==1?kr('Hybrid Discharge',hwN(x.hybd)?x.hybd+' <small class="mut">%</small>':null)+kr('Force Discharge Exit Time',hwN(x.fx)?x.fx+' <small class="mut">min</small>':null)+kr('Max Discharge Power',hwN(x.mp)?x.mp+' <small class="mut">W</small>':null):''}
+ </div></div></div>`;
+ m.innerHTML=h;}
+
+const stale=()=>S.tg!==S.gen;
+async function tick(force){if(S.busy){if(force)S.again=1;return;}S.busy=1;S.tg=S.gen;
+ try{S.sum=await J('/api/sum');setConn(1);drawDevs();if(stale())return;const d=cur();
+  if(d){const x=await J('/api/dash?d='+d.i);if(!stale()&&cur()&&cur().i==d.i)drawHw(d,x);}else $('main').innerHTML='<div class="card mut">No active slot.</div>';
+ }catch(e){setConn(0);}
+ finally{S.busy=0;if(S.again||stale()){S.again=0;setTimeout(()=>tick(1),0);}}}
+mqStart();
+</script></body></html>
