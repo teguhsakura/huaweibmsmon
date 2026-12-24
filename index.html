@@ -256,7 +256,7 @@ function drawDevs(){const s=S.sum;if(!s)return;drawOv(s);const lc=$('lic');if(lc
   e.querySelector('.dp1').innerHTML=`<span>SOC <b>${soc==null?'\u2013':soc+' %'}</b></span><span>SOH <b>${d.h!==undefined?d.h+' %':'\u2013'}</b></span>`+(dl==null?'':`<span>&Delta; <b style="color:${dl>50?'var(--red)':dl>20?'var(--amb)':'var(--grn)'}">${dl} mV</b></span>`);
   e.querySelector('.dp2').innerHTML=d.cmx===undefined?'':`<span class="mut">Cell</span><span title="min (cell ${d.imn})">min <b>${d.cmn}</b></span><span title="max (cell ${d.imx})">max <b>${d.cmx}</b></span><span>avg <b>${d.cav}</b></span>`;
   e.querySelector('.dvs').textContent=`${d.on?'online':(d.ok?'offline':'waiting')}`;});
- $('bus').textContent=`TX ${s.tx} &middot; RX ${s.rx} &middot; timeout ${s.to} &middot; error ${s.er}`;$('ip').innerHTML=esc(s.ip)+(s.rs?` &middot; <span title="WiFi signal">${sigH(s.rs)}</span>`:' &middot; <span style="color:var(--amb)">AP mode</span>');tabs();}
+ $('bus').textContent=`TX ${s.tx} \u00B7 RX ${s.rx} \u00B7 timeout ${s.to} \u00B7 error ${s.er}`;$('ip').innerHTML=esc(s.ip)+(s.rs?` &middot; <span title="WiFi signal">${sigH(s.rs)}</span>`:' &middot; <span style="color:var(--amb)">AP mode</span>');tabs();}
 
 function K(x,k){const a=x.k&&x.k[k];if(!a||a[0]===-32768||a[0]===-2147483648)return null;const ar=Array.isArray(a[0]);return{r:a[0],p:a[1],u:a[2],v:ar?a[0].map(e=>e/Math.pow(10,a[1])):a[0]/Math.pow(10,a[1]),ar:ar};}
 function ring(p,st){const r=58,c=2*Math.PI*r,q=p==null?0:Math.max(0,Math.min(100,p)),o=c*(1-q/100),col=q<20?'var(--red)':q<50?'var(--amb)':'var(--grn)';
